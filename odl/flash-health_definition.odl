@@ -1,0 +1,247 @@
+/****************************************************************************
+**
+** SPDX-License-Identifier: BSD-2-Clause-Patent
+**
+** SPDX-FileCopyrightText: Copyright (c) 2025 Capgemini America
+**
+** Redistribution and use in source and binary forms, with or without modification,
+** are permitted provided that the following conditions are met:
+**
+** 1. Redistributions of source code must retain the above copyright notice,
+** this list of conditions and the following disclaimer.
+**
+** 2. Redistributions in binary form must reproduce the above copyright notice,
+** this list of conditions and the following disclaimer in the documentation
+** and/or other materials provided with the distribution.
+**
+** Subject to the terms and conditions of this license, each copyright holder
+** and contributor hereby grants to those receiving rights under this license
+** a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+** (except for failure to satisfy the conditions of this license) patent license
+** to make, have made, use, offer to sell, sell, import, and otherwise transfer
+** this software, where such license applies only to those patent claims, already
+** acquired or hereafter acquired, licensable by such copyright holder or contributor
+** that are necessarily infringed by:
+**
+** (a) their Contribution(s) (the licensed copyrights of copyright holders and
+** non-copyrightable additions of contributors, in source or binary form) alone;
+** or
+**
+** (b) combination of their Contribution(s) with the work of authorship to which
+** such Contribution(s) was added by such copyright holder or contributor, if,
+** at the time the Contribution is added, such addition causes such combination
+** to be necessarily infringed. The patent license shall not apply to any other
+** combinations which include the Contribution.
+**
+** Except as expressly stated above, no rights or licenses from any copyright
+** holder or contributor is granted under this license, whether expressly, by
+** implication, estoppel or otherwise.
+**
+** DISCLAIMER
+**
+** THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+** AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+** IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+** ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDERS OR CONTRIBUTORS BE
+** LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+** DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+** SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+** CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+** OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE
+** USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+**
+****************************************************************************/
+%define {
+    %persistent object Hardware {
+    %persistent object FlashDevice[] {
+        counted with NumberOfFlashDeviceEntries;
+        %persistent %unique %key string Alias;
+        /**
+         * Type of flash memory used.
+         * - eMMC
+         * - NAND
+         * - Unknown
+         * @version 1.0
+         */
+        %persistent %read-only string FlashType {
+            on action validate call check_enum ["eMMC", "NAND", "Unknown"];
+            default "eMMC";
+        }
+        /**
+         * Name of the flash device.
+         * @version 1.0
+         */
+        %persistent string Name;
+
+        /**
+         * Firmware or hardware version of the flash device.
+         * @version 1.0
+         */
+        %persistent %read-only string Version;
+
+        /**
+         * Vendor identifier for the flash device.
+         * @version 1.0
+         */
+        %persistent %read-only string VendorID;
+
+        /**
+         * System path to the flash device.
+         * @version 1.0
+         */
+        %persistent %read-only string Path;
+
+        %persistent object Health {
+            /**
+             * Enables or disables health monitoring.
+             * @version 1.0
+             */
+            %persistent bool Enabled = false;
+
+            /**
+             * Status of the monitoring system.
+             * - Enabled
+             * - Errored
+             * - Not Supported
+             * @version 1.0
+             */
+            %read-only string MonitoringStatus {
+                on action validate call check_enum ["Enabled", "Errored", "Not Supported"];
+                default "Not Supported";
+            }
+
+            /**
+             * Current health status of the flash device.
+             * - Normal
+             * - Critical
+             * @version 1.0
+             */
+            %read-only string HealthStatus {
+                on action validate call check_enum ["Normal", "Critical"];
+                default "Normal";
+            }
+
+            /**
+             * Pre-End-of-Life information for eMMC devices.
+             * @version 1.0
+             */
+            %read-only string eMMCPreEoLInfo {
+                on action read call emmc_usage;
+            }
+
+            /**
+             * Lifetime A status (textual).
+             * @version 1.0
+             */
+            %read-only string LifeTimeA {
+                on action read call emmc_usage;
+                default "Not Defined";
+            }
+
+            /**
+             * Lifetime B status (textual).
+             * @version 1.0
+             */
+            %read-only string LifeTimeB {
+                on action read call emmc_usage;
+                default "Not Defined";
+            }
+
+            /**
+             * Lifetime A status (hexadecimal).
+             * @version 1.0
+             */
+            %read-only uint32 LifeTimeAHex {
+                on action read call emmc_usage;
+            }
+
+            /**
+             * Lifetime B status (hexadecimal).
+             * @version 1.0
+             */
+            %read-only uint32 LifeTimeBHex {
+                on action read call emmc_usage;
+            }
+
+            /**
+             * Threshold for Lifetime A before warning is triggered.
+             * @version 1.0
+             */
+            %persistent uint32 LifeTimeAThreshold {
+                on action validate call validate_lifetimeA_threshold;
+                default 10;
+            }
+
+            /**
+             * Threshold for Lifetime B before warning is triggered.
+             * @version 1.0
+             */
+            %persistent uint32 LifeTimeBThreshold {
+                on action validate call validate_lifetimeB_threshold;
+                default 10;
+            }
+
+            /**
+             * Threshold for Pre-End-of-Life warning.
+             * @version 1.0
+             */
+            %persistent uint32 PreEolThreshold {
+                on action validate call validate_preeol_threshold;
+                default 10;
+            }
+
+            /**
+             * Total number of bad blocks detected.
+             * @version 1.0
+             */
+            %read-only uint32 TotalBadBlocks {
+                on action read call nand_usage;
+            }
+
+            /**
+             * Total number of good blocks detected.
+             * @version 1.0
+             */
+            %read-only uint32 TotalGoodBlocks {
+                on action read call nand_usage;
+            }
+
+            /**
+             * Threshold for bad blocks before warning is triggered.
+             * @version 1.0
+             */
+            %persistent uint32 BadBlocksThreshold {
+                on action validate call validate_badblocks_threshold;
+                default 10;
+            }
+        }
+    }
+    }
+}
+
+%populate {
+    // Uncomment following line to see all events
+    // the events will be printed to stdout if plug-in runs in foreground
+    //on event "*" call print_event;
+
+    on event "dm:object-changed" call print_event
+        filter 'path matches "FlashDevice.[0-9]+.Health.*" && contains("parameters.Enabled")';
+
+    on event "dm:object-changed" call update_flash_monitoring
+        filter 'path matches "FlashDevice.[0-9]+.Health.*" && contains("parameters.Enabled")';
+
+    on event "dm:object-changed" call update_emmc_lifetimea_thresholds
+        filter 'object == "FlashDevice\.[0-9]+\.Health\.$" && contains("parameters.LifeTimeAThreshold")';
+
+    on event "dm:object-changed" call update_emmc_lifetimeb_thresholds
+        filter 'object == "FlashDevice\.[0-9]+\.Health\.$" && contains("parameters.LifeTimeBThreshold")';
+
+    on event "dm:object-changed" call update_emmc_preeol_thresholds
+        filter 'object == "FlashDevice\.[0-9]+\.Health\.$" && contains("parameters.PreEolThreshold")';
+
+//    on event "dm:object-changed" call update_flash_monitoring
+  //      filter 'object == "FlashDevice.[0-9].Health." && contains("parameters.Enabled")';
+
+    on event "dm:object-changed" call update_nand_thresholds
+        filter 'path matches "FlashDevice.[0-9]+.Health" && contains("parameters.BadBlocksThreshold")';
+}
