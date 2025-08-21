@@ -1,0 +1,194 @@
+%define {
+    %persistent object Hardware {
+    %persistent object FlashDevice[] {
+        counted with NumberOfFlashDeviceEntries;
+        %persistent %unique %key string Alias;
+        /**
+         * Type of flash memory used.
+         * - eMMC
+         * - NAND
+         * - Unknown
+         * @version 1.0
+         */
+        %persistent %read-only string FlashType {
+            on action validate call check_enum ["eMMC", "NAND", "Unknown"];
+            default "eMMC";
+        }
+        /**
+         * Name of the flash device.
+         * @version 1.0
+         */
+        %persistent string Name;
+
+        /**
+         * Firmware or hardware version of the flash device.
+         * @version 1.0
+         */
+        %persistent %read-only string Version;
+
+        /**
+         * Vendor identifier for the flash device.
+         * @version 1.0
+         */
+        %persistent %read-only string VendorID;
+
+        /**
+         * System path to the flash device.
+         * @version 1.0
+         */
+        %persistent %read-only string Path;
+
+        %persistent object Health {
+            /**
+             * Enables or disables health monitoring.
+             * @version 1.0
+             */
+            %persistent bool Enabled = false;
+
+            /**
+             * Status of the monitoring system.
+             * - Enabled
+             * - Errored
+             * - Not Supported
+             * @version 1.0
+             */
+            %read-only string MonitoringStatus {
+                on action validate call check_enum ["Enabled", "Errored", "Not Supported"];
+                default "Not Supported";
+            }
+
+            /**
+             * Current health status of the flash device.
+             * - Normal
+             * - Critical
+             * @version 1.0
+             */
+            %read-only string HealthStatus {
+                on action validate call check_enum ["Normal", "Critical"];
+                default "Normal";
+            }
+
+            /**
+             * Pre-End-of-Life information for eMMC devices.
+             * @version 1.0
+             */
+            %read-only string eMMCPreEoLInfo {
+                on action read call emmc_usage;
+            }
+
+            /**
+             * Lifetime A status (textual).
+             * @version 1.0
+             */
+            %read-only string LifeTimeA {
+                on action read call emmc_usage;
+                default "Not Defined";
+            }
+
+            /**
+             * Lifetime B status (textual).
+             * @version 1.0
+             */
+            %read-only string LifeTimeB {
+                on action read call emmc_usage;
+                default "Not Defined";
+            }
+
+            /**
+             * Lifetime A status (hexadecimal).
+             * @version 1.0
+             */
+            %read-only uint32 LifeTimeAHex {
+                on action read call emmc_usage;
+            }
+
+            /**
+             * Lifetime B status (hexadecimal).
+             * @version 1.0
+             */
+            %read-only uint32 LifeTimeBHex {
+                on action read call emmc_usage;
+            }
+
+            /**
+             * Threshold for Lifetime A before warning is triggered.
+             * @version 1.0
+             */
+            %persistent uint32 LifeTimeAThreshold {
+                on action validate call validate_lifetimeA_threshold;
+                default 10;
+            }
+
+            /**
+             * Threshold for Lifetime B before warning is triggered.
+             * @version 1.0
+             */
+            %persistent uint32 LifeTimeBThreshold {
+                on action validate call validate_lifetimeB_threshold;
+                default 10;
+            }
+
+            /**
+             * Threshold for Pre-End-of-Life warning.
+             * @version 1.0
+             */
+            %persistent uint32 PreEolThreshold {
+                on action validate call validate_preeol_threshold;
+                default 10;
+            }
+
+            /**
+             * Total number of bad blocks detected.
+             * @version 1.0
+             */
+            %read-only uint32 TotalBadBlocks {
+                on action read call nand_usage;
+            }
+
+            /**
+             * Total number of good blocks detected.
+             * @version 1.0
+             */
+            %read-only uint32 TotalGoodBlocks {
+                on action read call nand_usage;
+            }
+
+            /**
+             * Threshold for bad blocks before warning is triggered.
+             * @version 1.0
+             */
+            %persistent uint32 BadBlocksThreshold {
+                on action validate call validate_badblocks_threshold;
+                default 10;
+            }
+        }
+    }
+    }
+}
+
+%populate {
+    // Uncomment following line to see all events
+    // the events will be printed to stdout if plug-in runs in foreground
+    //on event "*" call print_event;
+
+    on event "dm:object-changed" call print_event
+        filter 'path matches "FlashDevice.[0-9]+.Health.*" && contains("parameters.Enabled")';
+
+    on event "dm:object-changed" call update_flash_monitoring
+        filter 'path matches "FlashDevice.[0-9]+.Health.*" && contains("parameters.Enabled")';
+
+    on event "dm:object-changed" call update_emmc_lifetimea_thresholds
+        filter 'object == "FlashDevice\.[0-9]+\.Health\.$" && contains("parameters.LifeTimeAThreshold")';
+
+    on event "dm:object-changed" call update_emmc_lifetimeb_thresholds
+        filter 'object == "FlashDevice\.[0-9]+\.Health\.$" && contains("parameters.LifeTimeBThreshold")';
+
+    on event "dm:object-changed" call update_emmc_preeol_thresholds
+        filter 'object == "FlashDevice\.[0-9]+\.Health\.$" && contains("parameters.PreEolThreshold")';
+
+    on event "dm:object-changed" call update_flash_monitoring
+        filter 'object == "FlashDevice.[0-9].Health." && contains("parameters.Enabled")';
+
+    on event "dm:object-changed" call update_nand_thresholds
+        filter 'path matches "FlashDevice.[0-9]+.Health" && contains("parameters.BadBlocksThreshold")';
+}
