@@ -1,0 +1,49 @@
+#include "mod_sahtrace.odl";
+
+%config {
+    // amxo parser config-options
+    name = "flash-health";
+    import-dbg = true;
+    dm-eventing-enabled = true;
+    dm-events-before-start = true;
+
+    sahtrace = {
+        type = "syslog",
+        level = "${default_log_level}"
+    };
+
+    trace-zones = ["flash-health"];
+
+    pcm_svc_config = {
+        "Objects" = "Hardware"
+    };
+
+    // Application specific settings
+    // persistent storage location
+    rw_data_path = "${prefix}/etc/config";
+    storage-path = "${rw_data_path}/${name}";
+    odl = {
+        load-dm-events = true,
+        dm-save = true,
+        dm-save-on-changed = true,
+        dm-save-delay = 1000,
+        dm-defaults = "defaults.d/",
+        directory = "${storage-path}/odl"
+    };
+
+    // main files
+    definition_file = "${name}_definition.odl";
+    save_file = "${rw_data_path}/${name}/${name}.odl";
+    defaults_file = "defaults.d/${name}_defaults.odl";
+    populate-behavior.duplicate-instance = update;
+}
+
+import "${name}.so" as "${name}";
+
+include "${definition_file}";
+?include "${save_file}":"${defaults_file}";
+include "flash-health_type.odl.uc";
+
+%define {
+    entry-point flash-health.fh_main;
+}

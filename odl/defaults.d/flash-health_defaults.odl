@@ -1,0 +1,10 @@
+%populate {
+    object Hardware.FlashDevice {
+                        instance add(Alias="cpe-rootflash") {
+                            parameter FlashType = "eMMC";
+                            parameter Name = "eMMC";
+                            parameter Path = "/dev/mmcblk0";
+                            parameter Version = "Unknown";
+                        }
+}
+}
